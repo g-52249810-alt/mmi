@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Guru Ganti 2026</title>
+    
+    <!-- Pustaka PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --royal-blue: #002366;
+            --royal-glow: #0044ff;
+            --white: #ffffff;
+            --bg-gradient: linear-gradient(135deg, #ffffff 0%, #e6eeff 100%);
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: var(--bg-gradient);
+            margin: 0;
+            padding: 20px;
+            color: #333;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: var(--white);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0, 35, 102, 0.15);
+            border-top: 8px solid var(--royal-blue);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-top: 10px;
+        }
+
+        .header h1 {
+            color: var(--royal-blue);
+            margin: 0;
+            font-size: 28px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .header h2 {
+            color: var(--royal-glow);
+            margin: 5px 0;
+            font-size: 20px;
+            font-weight: 400;
+        }
+
+        .input-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+            background: #f8fbff;
+            padding: 25px;
+            border-radius: 15px;
+            border: 1px solid #d0e0ff;
+            margin-bottom: 30px;
+        }
+
+        .form-group { display: flex; flex-direction: column; }
+        label { font-weight: 600; margin-bottom: 8px; color: var(--royal-blue); font-size: 14px; }
+        
+        select, input {
+            padding: 12px;
+            border: 2px solid #cbd5e0;
+            border-radius: 10px;
+            font-family: inherit;
+        }
+
+        .btn {
+            padding: 12px 20px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            border: none;
+            transition: 0.3s;
+        }
+
+        .btn-add { background: var(--royal-blue); color: white; margin-top: 25px; }
+        .btn-add:hover { background: var(--royal-glow); transform: translateY(-2px); }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th {
+            background: var(--royal-blue);
+            color: white;
+            padding: 15px;
+            text-align: left;
+        }
+
+        td {
+            padding: 15px;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 14px;
+        }
+
+        .relief-area {
+            margin-top: 40px;
+            border-top: 2px solid #eee;
+            padding-top: 20px;
+        }
+
+        .btn-pdf {
+            background: #e63946;
+            color: white;
+            width: 100%;
+            margin-top: 30px;
+            font-size: 18px;
+            padding: 18px;
+            box-shadow: 0 4px 15px rgba(230, 57, 70, 0.3);
+        }
+
+        .btn-pdf:hover { background: #d62828; transform: scale(1.01); }
+
+        .remove-btn { color: #e53e3e; cursor: pointer; font-weight: bold; text-decoration: underline; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>Pengurusan Kurikulum</h1>
+        <h2>Sistem Guru Ganti</h2>
+    </div>
+
+    <div class="input-section">
+        <div class="form-group">
+            <label>Pilih Tarikh:</label>
+            <input type="date" id="dateInput" onchange="updateDay()">
+        </div>
+        <div class="form-group">
+            <label>Hari:</label>
+            <input type="text" id="dayDisplay" readonly placeholder="Auto-jana hari">
+        </div>
+        <div class="form-group">
+            <label>Nama Guru Tidak Hadir:</label>
+            <select id="absentTeacherSelect"></select>
+        </div>
+        <div class="form-group">
+            <label>Sebab Tidak Hadir:</label>
+            <select id="reasonSelect"></select>
+        </div>
+        <button class="btn btn-add" onclick="addAbsentTeacher()">+ Tambah Guru</button>
+    </div>
+
+    <table id="absentTable">
+        <thead>
+            <tr>
+                <th>Nama Guru Tidak Hadir</th>
+                <th>Sebab</th>
+                <th>Tindakan</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <div id="reliefContainer" class="relief-area" style="display:none;">
+        <h3>Cadangan Jadual Guru Ganti (Slot 30 Minit)</h3>
+        <table id="reliefTable">
+            <thead>
+                <tr>
+                    <th>Masa</th>
+                    <th>Kelas / Subjek</th>
+                    <th>Guru Asal</th>
+                    <th>Guru Ganti</th>
+                </tr>
+            </thead>
+            <tbody id="reliefBody"></tbody>
+        </table>
+        
+        <button class="btn btn-pdf" onclick="generatePDF()">JANA PDF JADUAL GANTI</button>
+    </div>
+</div>
+
+<script>
+// DATABASE JADUAL GURU (FULL DATABASE 2026)
+const rawCSV = `Guru,Hari,MasaMula,MasaTamat,Subjek,Kelas
+Siti Amizah Binti Mohammad,Isnin,8:00,8:30,PRA,PRA K
+Siti Amizah Binti Mohammad,Isnin,8:30,9:30,PAI/PM,6 I
+Siti Amizah Binti Mohammad,Isnin,10:50,11:50,PAI/PM,6 K
+Siti Amizah Binti Mohammad,Selasa,7:30,8:30,TASMIK,5 K
+Siti Amizah Binti Mohammad,Selasa,8:30,9:30,PAI/PM,5 K
+Siti Amizah Binti Mohammad,Selasa,10:20,10:50,PRA,PRA K
+Siti Amizah Binti Mohammad,Selasa,10:50,11:50,PAI/PM,6 K
+Siti Amizah Binti Mohammad,Rabu,7:30,8:30,TASMIK,6 I
+Siti Amizah Binti Mohammad,Rabu,8:30,9:30,TASMIK,3 K
+Siti Amizah Binti Mohammad,Rabu,9:50,10:20,PAI/PM,6 I
+Siti Amizah Binti Mohammad,Rabu,10:50,11:50,PAI/PM,6 I
+Siti Amizah Binti Mohammad,Khamis,8:00,9:00,TASMIK,5 I
+Siti Amizah Binti Mohammad,Khamis,9:00,9:30,PAI/PM,6 K
+Siti Amizah Binti Mohammad,Khamis,9:50,10:20,PRA,PRA K
+Siti Amizah Binti Mohammad,Khamis,10:50,11:50,PAI/PM,5 K
+Siti Amizah Binti Mohammad,Jumaat,7:30,8:30,TASMIK,6 K
+Siti Amizah Binti Mohammad,Jumaat,8:00,8:30,PRA,PRA K
+Amran Bin A Morkee,Isnin,8:30,9:30,SNS,4 I
+Amran Bin A Morkee,Isnin,10:50,11:50,SNS,6 I
+Amran Bin A Morkee,Selasa,7:30,8:00,PJ,1 K
+Amran Bin A Morkee,Selasa,8:00,9:00,SNS,4 K
+Amran Bin A Morkee,Selasa,9:00,9:30,PJ,1 I
+Amran Bin A Morkee,Selasa,9:50,10:20,SNS,6 K
+Amran Bin A Morkee,Selasa,11:50,12:20,SNS,5 K
+Amran Bin A Morkee,Rabu,7:30,8:30,SNS,5 K
+Amran Bin A Morkee,Rabu,8:30,9:00,PJ,1 K
+Amran Bin A Morkee,Rabu,10:20,10:50,SNS,4 I
+Amran Bin A Morkee,Khamis,7:30,8:30,SNS,4 K
+Amran Bin A Morkee,Khamis,9:50,10:20,SNS,6 I
+Amran Bin A Morkee,Khamis,11:20,11:50,SNS,5 I
+Amran Bin A Morkee,Jumaat,7:30,8:30,SNS,5 I
+Amran Bin A Morkee,Jumaat,9:00,9:30,PJ,1 I
+Amran Bin A Morkee,Jumaat,10:20,10:50,SNS,6 K
+Haryati Binti Matyaman,Isnin,10:50,11:50,PAI/PM,6 K
+Haryati Binti Matyaman,Selasa,7:30,8:30,PAI/PM,3 K
+Haryati Binti Matyaman,Selasa,9:50,10:20,PK,6 I
+Haryati Binti Matyaman,Selasa,10:50,11:50,PAI/PM,6 K
+Haryati Binti Matyaman,Rabu,8:00,9:00,PAI/PM,3 K
+Haryati Binti Matyaman,Rabu,11:20,11:50,PK,6 K
+Haryati Binti Matyaman,Khamis,8:00,9:00,PAI/PM,3 K
+Haryati Binti Matyaman,Khamis,9:00,9:30,PAI/PM,6 K
+Haryati Binti Matyaman,Jumaat,7:30,8:30,PAI/PM,3 K
+Haryati Binti Matyaman,Jumaat,9:50,10:20,PAI/PM,6 K
+Mohd Hasirul Aqwan Bin Ahmad,Isnin,7:30,8:30,PAI/PM,4 I
+Mohd Hasirul Aqwan Bin Ahmad,Isnin,8:30,9:00,PRA,PRA I
+Mohd Hasirul Aqwan Bin Ahmad,Isnin,9:50,10:20,PAI/PM,4 K
+Mohd Hasirul Aqwan Bin Ahmad,Isnin,11:20,11:50,TASMIK,1 K
+Mohd Hasirul Aqwan Bin Ahmad,Selasa,8:00,8:30,PRA,PRA I
+Mohd Hasirul Aqwan Bin Ahmad,Selasa,8:30,9:00,PAI/PM,4 I
+Mohd Hasirul Aqwan Bin Ahmad,Selasa,9:50,10:20,PAI/PM,4 K
+Mohd Hasirul Aqwan Bin Ahmad,Selasa,11:50,12:20,TASMIK,4 I
+Mohd Hasirul Aqwan Bin Ahmad,Rabu,8:00,8:30,PAI/PM,5 I
+Mohd Hasirul Aqwan Bin Ahmad,Rabu,8:30,9:00,TASMIK,1 I
+Mohd Hasirul Aqwan Bin Ahmad,Rabu,10:20,10:50,PRA,PRA I
+Mohd Hasirul Aqwan Bin Ahmad,Rabu,11:20,11:50,PAI/PM,4 K
+Mohd Hasirul Aqwan Bin Ahmad,Khamis,8:30,9:00,TASMIK,4 K
+Mohd Hasirul Aqwan Bin Ahmad,Khamis,9:50,10:20,TASMIK,2 I
+Mohd Hasirul Aqwan Bin Ahmad,Khamis,10:20,10:50,PRA,PRA I
+Mohd Hasirul Aqwan Bin Ahmad,Khamis,11:50,12:20,PAI/PM,4 I
+Mohd Hasirul Aqwan Bin Ahmad,Jumaat,8:00,8:30,PAI/PM,4 I
+Mohd Hasirul Aqwan Bin Ahmad,Jumaat,9:50,10:20,PAI/PM,4 K
+Mohd Hasirul Aqwan Bin Ahmad,Jumaat,10:20,10:50,PAI/PM,5 I
+Mohd Ikhwan Bin Abdul Talib,Isnin,7:30,8:30,BM,5 I
+Mohd Ikhwan Bin Abdul Talib,Isnin,9:50,10:20,BM,6 I
+Mohd Ikhwan Bin Abdul Talib,Isnin,11:50,12:20,PSV,4 I
+Mohd Ikhwan Bin Abdul Talib,Selasa,7:30,8:30,BM,5 I
+Mohd Ikhwan Bin Abdul Talib,Selasa,8:30,9:30,BM,6 I
+Mohd Ikhwan Bin Abdul Talib,Selasa,10:50,11:50,PSV,5 K
+Mohd Ikhwan Bin Abdul Talib,Rabu,7:30,8:30,BM,5 I
+Mohd Ikhwan Bin Abdul Talib,Rabu,8:30,9:00,PJ,3 I
+Mohd Ikhwan Bin Abdul Talib,Rabu,10:20,10:50,BM,6 I
+Mohd Ikhwan Bin Abdul Talib,Khamis,7:30,8:30,BM,6 I
+Mohd Ikhwan Bin Abdul Talib,Khamis,8:30,9:30,BM,5 I
+Mohd Ikhwan Bin Abdul Talib,Khamis,9:50,10:20,BM,5 I
+Mohd Ikhwan Bin Abdul Talib,Khamis,10:50,11:50,PSV,4 K
+Mohd Ikhwan Bin Abdul Talib,Jumaat,7:30,8:30,PJ,3 I
+Mohd Ikhwan Bin Abdul Talib,Jumaat,8:30,9:30,PSV,6 I
+Mohd Ikhwan Bin Abdul Talib,Jumaat,9:50,10:20,BM,6 I
+Jainap Binti Hj Ingkar,Isnin,7:30,8:30,BM,5 K
+Jainap Binti Hj Ingkar,Isnin,9:50,10:20,PAI/PM,2 K
+Jainap Binti Hj Ingkar,Selasa,9:50,10:20,BM,5 K
+Jainap Binti Hj Ingkar,Rabu,7:30,8:30,PAI/PM,2 K
+Jainap Binti Hj Ingkar,Rabu,10:20,10:50,BM,5 K
+Jainap Binti Hj Ingkar,Khamis,9:00,9:30,PAI/PM,2 K
+Jainap Binti Hj Ingkar,Khamis,9:50,10:20,BM,5 K
+Jainap Binti Hj Ingkar,Jumaat,7:30,8:30,PAI/PM,2 K
+Jainap Binti Hj Ingkar,Jumaat,9:50,10:20,BM,5 K
+Justina Binti Mohamad,Isnin,7:30,8:30,BM,6 K
+Justina Binti Mohamad,Isnin,9:50,10:20,MT,6 K
+Justina Binti Mohamad,Isnin,11:20,11:50,MT,5 K
+Justina Binti Mohamad,Selasa,7:30,8:30,BM,6 K
+Justina Binti Mohamad,Selasa,8:30,9:30,MT,6 K
+Justina Binti Mohamad,Selasa,10:20,10:50,MT,6 I
+Justina Binti Mohamad,Rabu,8:30,9:30,MT,6 I
+Justina Binti Mohamad,Rabu,9:50,10:20,BM,6 K
+Justina Binti Mohamad,Rabu,10:20,10:50,BM,6 K
+Justina Binti Mohamad,Khamis,7:30,8:30,BM,6 K
+Justina Binti Mohamad,Khamis,8:30,9:30,MT,5 K
+Justina Binti Mohamad,Khamis,10:50,11:20,MT,6 I
+Justina Binti Mohamad,Jumaat,8:30,9:30,MT,6 K
+Justina Binti Mohamad,Jumaat,9:50,10:20,PK,5 I
+Justina Binti Mohamad,Jumaat,10:20,10:50,MT,5 K
+Lajabit Binti Salag,Isnin,7:30,8:30,BM,2 K
+Lajabit Binti Salag,Isnin,8:30,9:30,BM,3 I
+Lajabit Binti Salag,Isnin,9:50,10:20,BM,3 I
+Lajabit Binti Salag,Isnin,10:50,11:20,BM,2 K
+Lajabit Binti Salag,Selasa,7:30,8:30,BM,3 I
+Lajabit Binti Salag,Selasa,8:30,9:30,PSV,2 K
+Lajabit Binti Salag,Selasa,10:50,11:20,BM,2 K
+Lajabit Binti Salag,Rabu,8:00,8:30,BM,2 K
+Lajabit Binti Salag,Rabu,9:50,10:20,BM,3 I
+Lajabit Binti Salag,Khamis,7:30,8:30,BM,3 I
+Lajabit Binti Salag,Khamis,8:30,9:30,PSV,1 I
+Lajabit Binti Salag,Khamis,10:20,10:50,BM,2 K
+Lajabit Binti Salag,Jumaat,7:30,8:30,PSV,2 I
+Lajabit Binti Salag,Jumaat,8:30,9:30,BM,3 I
+Lajabit Binti Salag,Jumaat,10:20,10:50,BM,2 K
+Loretta Michael Kubot,Isnin,7:30,8:30,BI,1 K
+Loretta Michael Kubot,Isnin,9:50,10:20,BI,1 I
+Loretta Michael Kubot,Isnin,11:20,11:50,BI,2 I
+Loretta Michael Kubot,Selasa,7:30,8:30,BI,1 I
+Loretta Michael Kubot,Selasa,8:30,9:30,BI,1 K
+Loretta Michael Kubot,Selasa,9:50,10:20,BI,2 I
+Loretta Michael Kubot,Selasa,11:20,11:50,BI,2 I
+Loretta Michael Kubot,Rabu,7:30,8:30,BI,1 I
+Loretta Michael Kubot,Rabu,8:30,9:00,BI,1 I
+Loretta Michael Kubot,Rabu,9:00,9:30,BI,1 K
+Loretta Michael Kubot,Rabu,10:50,11:20,BI,1 K
+Loretta Michael Kubot,Khamis,7:30,8:30,BI,1 K
+Loretta Michael Kubot,Khamis,10:50,11:20,BI,2 I
+Loretta Michael Kubot,Jumaat,7:30,8:30,BI,1 I
+Loretta Michael Kubot,Jumaat,8:30,9:30,BI,2 I
+Muhammad Muizz Bin Adanan,Isnin,7:30,8:30,BI,3 K
+Muhammad Muizz Bin Adanan,Isnin,9:50,10:20,BI,5 I
+Muhammad Muizz Bin Adanan,Isnin,11:50,12:20,BI,6 I
+Muhammad Muizz Bin Adanan,Selasa,7:30,8:30,BI,6 I
+Muhammad Muizz Bin Adanan,Selasa,8:30,9:30,BI,3 K
+Muhammad Muizz Bin Adanan,Selasa,10:20,10:50,BI,3 K
+Muhammad Muizz Bin Adanan,Selasa,10:50,11:20,BI,5 I
+Muhammad Muizz Bin Adanan,Rabu,8:30,9:30,BI,5 I
+Muhammad Muizz Bin Adanan,Rabu,9:50,10:20,BI,5 I
+Muhammad Muizz Bin Adanan,Rabu,10:20,10:50,BI,3 K
+Muhammad Muizz Bin Adanan,Khamis,7:30,8:00,PJ,2 I
+Muhammad Muizz Bin Adanan,Khamis,8:00,8:30,BI,6 I
+Muhammad Muizz Bin Adanan,Khamis,8:30,9:30,BI,3 K
+Muhammad Muizz Bin Adanan,Khamis,10:50,11:20,BI,5 I
+Muhammad Muizz Bin Adanan,Khamis,11:50,12:20,BI,6 I
+Muhammad Muizz Bin Adanan,Jumaat,7:30,8:30,BI,6 I
+Muhammad Muizz Bin Adanan,Jumaat,8:30,9:00,PJ,2 I
+Nadirah @ Irahyanti Jasing Simbara,Isnin,7:30,8:30,MT,3 I
+Nadirah @ Irahyanti Jasing Simbara,Isnin,8:30,9:30,MT,1 I
+Nadirah @ Irahyanti Jasing Simbara,Isnin,10:50,11:50,PSV,5 I
+Nadirah @ Irahyanti Jasing Simbara,Selasa,8:30,9:30,MT,3 I
+Nadirah @ Irahyanti Jasing Simbara,Selasa,9:50,10:20,MT,1 K
+Nadirah @ Irahyanti Jasing Simbara,Selasa,10:20,10:50,MT,1 I
+Nadirah @ Irahyanti Jasing Simbara,Selasa,11:50,12:20,PAI/PM,5 I
+Nadirah @ Irahyanti Jasing Simbara,Rabu,8:00,8:30,PAI/PM,5 I
+Nadirah @ Irahyanti Jasing Simbara,Rabu,8:30,9:30,MT,1 K
+Nadirah @ Irahyanti Jasing Simbara,Rabu,11:20,11:50,MT,3 I
+Nadirah @ Irahyanti Jasing Simbara,Khamis,7:30,8:30,PAI/PM,5 I
+Nadirah @ Irahyanti Jasing Simbara,Khamis,8:30,9:30,MT,1 K
+Nadirah @ Irahyanti Jasing Simbara,Khamis,9:50,10:20,MT,1 I
+Nadirah @ Irahyanti Jasing Simbara,Khamis,10:20,10:50,MT,3 I
+Nadirah @ Irahyanti Jasing Simbara,Jumaat,8:30,9:30,MT,1 I
+Nadirah @ Irahyanti Jasing Simbara,Jumaat,9:50,10:20,MT,1 K
+Nadirah @ Irahyanti Jasing Simbara,Jumaat,10:20,10:50,PAI/PM,5 I
+DK Norliha Binti Ak Mengku,Isnin,7:30,8:30,BM,1 I
+DK Norliha Binti Ak Mengku,Isnin,8:30,9:30,BM,1 K
+DK Norliha Binti Ak Mengku,Isnin,10:50,11:20,BM,1 I
+DK Norliha Binti Ak Mengku,Isnin,11:20,11:50,MZ,1 I
+DK Norliha Binti Ak Mengku,Selasa,8:00,8:30,MZ,6 I
+DK Norliha Binti Ak Mengku,Selasa,9:50,10:20,BM,1 I
+DK Norliha Binti Ak Mengku,Selasa,11:20,11:50,BM,1 K
+DK Norliha Binti Ak Mengku,Rabu,7:30,8:30,BM,1 K
+DK Norliha Binti Ak Mengku,Rabu,8:30,9:30,MZ,4 K
+DK Norliha Binti Ak Mengku,Rabu,9:50,10:20,BM,1 I
+DK Norliha Binti Ak Mengku,Rabu,11:20,11:50,BM,1 K
+DK Norliha Binti Ak Mengku,Khamis,7:30,8:30,BM,1 I
+DK Norliha Binti Ak Mengku,Khamis,8:30,9:30,MZ,6 K
+DK Norliha Binti Ak Mengku,Khamis,9:50,10:20,MZ,4 I
+DK Norliha Binti Ak Mengku,Khamis,11:20,11:50,BM,1 K
+DK Norliha Binti Ak Mengku,Jumaat,8:00,8:30,BM,1 K
+DK Norliha Binti Ak Mengku,Jumaat,8:30,9:00,MZ,1 K
+DK Norliha Binti Ak Mengku,Jumaat,9:50,10:20,BM,1 I
+Nurjuliana Abdullah Sani,Isnin,7:30,8:30,BA,6 I
+Nurjuliana Abdullah Sani,Isnin,8:30,9:30,BA,2 K
+Nurjuliana Abdullah Sani,Isnin,9:50,10:20,BA,5 K
+Nurjuliana Abdullah Sani,Isnin,10:50,11:20,BA,4 K
+Nurjuliana Abdullah Sani,Selasa,7:30,8:30,BA,4 K
+Nurjuliana Abdullah Sani,Selasa,8:30,9:30,BA,5 I
+Nurjuliana Abdullah Sani,Selasa,11:20,11:50,BA,1 I
+Nurjuliana Abdullah Sani,Selasa,11:50,12:20,BA,6 I
+Nurjuliana Abdullah Sani,Rabu,7:30,8:30,BA,6 K
+Nurjuliana Abdullah Sani,Rabu,8:30,9:30,BA,5 K
+Nurjuliana Abdullah Sani,Rabu,9:50,10:20,BA,4 I
+Nurjuliana Abdullah Sani,Rabu,11:20,11:50,BA,5 I
+Nurjuliana Abdullah Sani,Khamis,8:30,9:30,BA,2 K
+Nurjuliana Abdullah Sani,Khamis,9:50,10:20,BA,1 K
+Nurjuliana Abdullah Sani,Khamis,11:20,11:50,BA,6 K
+Nurjuliana Abdullah Sani,Jumaat,7:30,8:30,BA,1 K
+Nurjuliana Abdullah Sani,Jumaat,8:30,9:30,BA,4 I
+Nurjuliana Abdullah Sani,Jumaat,9:50,10:20,BA,1 I
+Pacik Bin Sarah,Isnin,8:30,9:30,MT,2 K
+Pacik Bin Sarah,Isnin,9:50,10:20,MT,3 K
+Pacik Bin Sarah,Isnin,10:20,10:50,MT,2 I
+Pacik Bin Sarah,Isnin,11:20,11:50,PK,2 K
+Pacik Bin Sarah,Isnin,11:50,12:20,PK,5 K
+Pacik Bin Sarah,Selasa,7:30,8:30,PK,2 I
+Pacik Bin Sarah,Selasa,8:30,9:30,MT,2 I
+Pacik Bin Sarah,Selasa,9:50,10:20,PK,3 K
+Pacik Bin Sarah,Selasa,10:20,10:50,MT,3 K
+Pacik Bin Sarah,Selasa,11:20,11:50,SEJ,6 I
+Pacik Bin Sarah,Rabu,8:30,9:30,MT,2 I
+Pacik Bin Sarah,Rabu,9:30,10:20,SEJ,6 K
+Pacik Bin Sarah,Rabu,11:20,11:50,MT,2 K
+Pacik Bin Sarah,Khamis,8:30,9:30,MT,2 I
+Pacik Bin Sarah,Khamis,9:30,10:20,PK,1 K
+Pacik Bin Sarah,Khamis,9:50,10:20,MT,3 K
+Pacik Bin Sarah,Khamis,10:50,11:20,PK,1 I
+Pacik Bin Sarah,Khamis,11:20,11:50,MT,2 K
+Pacik Bin Sarah,Jumaat,9:50,10:20,MT,2 K
+Pacik Bin Sarah,Jumaat,10:20,10:50,MT,3 K
+Rahnawati Ag Tangah,Isnin,8:30,9:30,BI,5 K
+Rahnawati Ag Tangah,Isnin,10:20,10:50,BI,3 I
+Rahnawati Ag Tangah,Isnin,11:50,12:20,BI,6 K
+Rahnawati Ag Tangah,Selasa,8:30,9:30,BI,5 K
+Rahnawati Ag Tangah,Selasa,9:50,10:20,BI,3 I
+Rahnawati Ag Tangah,Selasa,10:20,10:50,PK,3 I
+Rahnawati Ag Tangah,Selasa,11:50,12:20,BI,6 K
+Rahnawati Ag Tangah,Rabu,8:00,8:30,BI,6 K
+Rahnawati Ag Tangah,Rabu,9:50,10:20,BI,5 K
+Rahnawati Ag Tangah,Rabu,10:20,10:50,BI,3 I
+Rahnawati Ag Tangah,Khamis,8:30,9:30,BI,5 K
+Rahnawati Ag Tangah,Khamis,9:50,10:20,BI,6 K
+Rahnawati Ag Tangah,Khamis,11:20,11:50,BI,3 I
+Rahnawati Ag Tangah,Jumaat,8:30,9:30,BI,5 K
+Rahnawati Ag Tangah,Jumaat,9:30,10:20,BI,6 K
+Rahnawati Ag Tangah,Jumaat,10:20,10:50,BI,3 I
+Rohana Binti Tarip,Isnin,7:30,8:30,BM,4 K
+Rohana Binti Tarip,Isnin,9:50,10:20,BM,4 I
+Rohana Binti Tarip,Isnin,11:50,12:20,SEJ,5 I
+Rohana Binti Tarip,Selasa,8:30,9:30,BM,4 I
+Rohana Binti Tarip,Selasa,9:50,10:20,SEJ,4 I
+Rohana Binti Tarip,Selasa,11:50,12:20,BM,4 K
+Rohana Binti Tarip,Rabu,8:30,9:30,BM,4 I
+Rohana Binti Tarip,Rabu,9:50,10:20,BM,4 K
+Rohana Binti Tarip,Rabu,10:20,10:50,PK,4 K
+Rohana Binti Tarip,Khamis,9:50,10:20,SEJ,4 K
+Rohana Binti Tarip,Khamis,11:50,12:20,SEJ,5 K
+Rohana Binti Tarip,Jumaat,7:30,8:30,BM,4 K
+Rohana Binti Tarip,Jumaat,8:30,9:30,BM,4 K
+Rohana Binti Tarip,Jumaat,9:50,10:20,BM,4 I
+Rohana Binti Tarip,Jumaat,10:20,10:50,BM,4 I
+Roslizah Binti Hj Suhailin,Isnin,8:00,9:00,PAI/PM,1 I
+Roslizah Binti Hj Suhailin,Isnin,9:50,10:20,PAI/PM,2 K
+Roslizah Binti Hj Suhailin,Isnin,11:20,11:50,PAI/PM,3 I
+Roslizah Binti Hj Suhailin,Selasa,7:30,8:30,PAI/PM,3 K
+Roslizah Binti Hj Suhailin,Selasa,8:30,9:30,PAI/PM,2 I
+Roslizah Binti Hj Suhailin,Selasa,9:50,10:20,TASMIK,2 K
+Roslizah Binti Hj Suhailin,Selasa,11:20,11:50,TASMIK,3 I
+Roslizah Binti Hj Suhailin,Rabu,7:30,8:30,PAI/PM,2 K
+Roslizah Binti Hj Suhailin,Rabu,8:30,9:30,TASMIK,3 K
+Roslizah Binti Hj Suhailin,Rabu,9:50,10:20,PAI/PM,2 I
+Roslizah Binti Hj Suhailin,Khamis,7:30,8:30,PAI/PM,1 I
+Roslizah Binti Hj Suhailin,Khamis,8:30,9:30,PAI/PM,3 K
+Roslizah Binti Hj Suhailin,Khamis,9:50,10:20,TASMIK,2 I
+Roslizah Binti Hj Suhailin,Khamis,11:20,11:50,PAI/PM,2 I
+Roslizah Binti Hj Suhailin,Jumaat,8:00,9:00,PAI/PM,2 K
+Roslizah Binti Hj Suhailin,Jumaat,9:00,9:30,PAI/PM,3 I
+Roslizah Binti Hj Suhailin,Jumaat,9:50,10:20,PAI/PM,2 I
+Rozilaily Binti Nordin,Isnin,9:50,10:20,BA,2 I
+Rozilaily Binti Nordin,Isnin,11:20,11:50,PAI/PM,3 I
+Rozilaily Binti Nordin,Selasa,7:30,8:30,PAI/PM,3 K
+Rozilaily Binti Nordin,Selasa,8:30,9:30,PAI/PM,2 I
+Rozilaily Binti Nordin,Selasa,9:00,9:30,BA,3 I
+Rozilaily Binti Nordin,Selasa,10:20,10:50,PAI/PM,1 K
+Rozilaily Binti Nordin,Selasa,11:20,11:50,TASMIK,3 I
+Rozilaily Binti Nordin,Rabu,7:30,8:30,PAI/PM,3 I
+Rozilaily Binti Nordin,Rabu,8:30,9:30,PAI/PM,3 K
+Rozilaily Binti Nordin,Rabu,9:50,10:20,BA,2 I
+Rozilaily Binti Nordin,Rabu,11:20,11:50,BA,3 K
+Rozilaily Binti Nordin,Khamis,8:30,9:30,PAI/PM,3 K
+Rozilaily Binti Nordin,Khamis,9:00,9:30,PAI/PM,3 I
+Rozilaily Binti Nordin,Khamis,9:50,10:20,BA,3 I
+Rozilaily Binti Nordin,Khamis,11:20,11:50,BA,3 K
+Rozilaily Binti Nordin,Jumaat,7:30,8:30,PAI/PM,3 K
+Rozilaily Binti Nordin,Jumaat,8:30,9:30,PAI/PM,3 I
+Rozilaily Binti Nordin,Jumaat,9:50,10:20,PAI/PM,2 I
+Rozilaily Binti Nordin,Jumaat,10:20,10:50,PAI/PM,1 K
+Sarita Binti A GOLBEN,Isnin,8:30,9:30,MT,5 I
+Sarita Binti A GOLBEN,Isnin,10:20,10:50,PSV,1 K
+Sarita Binti A GOLBEN,Isnin,11:50,12:20,MT,4 K
+Sarita Binti A GOLBEN,Selasa,7:30,8:30,MT,4 I
+Sarita Binti A GOLBEN,Selasa,9:50,10:20,MT,5 I
+Sarita Binti A GOLBEN,Selasa,10:20,10:50,PAI/PM,1 K
+Sarita Binti A GOLBEN,Rabu,8:30,9:30,MT,4 K
+Sarita Binti A GOLBEN,Rabu,9:50,10:20,PAI/PM,1 K
+Sarita Binti A GOLBEN,Rabu,10:20,10:50,MT,5 I
+Sarita Binti A GOLBEN,Khamis,8:30,9:30,MT,4 I
+Sarita Binti A GOLBEN,Khamis,10:20,10:50,PAI/PM,1 K
+Sarita Binti A GOLBEN,Khamis,11:50,12:20,PSV,6 K
+Sarita Binti A GOLBEN,Jumaat,7:30,8:30,MT,4 I
+Sarita Binti A GOLBEN,Jumaat,8:30,9:30,MT,4 K
+Sarita Binti A GOLBEN,Jumaat,10:20,10:50,PAI/PM,1 K
+Tajuddin Bin Asim @ Ayim,Selasa,8:00,8:30,PJ,6 K
+Tajuddin Bin Asim @ Ayim,Selasa,8:30,9:00,PJ,4 K
+Tajuddin Bin Asim @ Ayim,Selasa,9:00,9:30,PJ,5 I
+Tajuddin Bin Asim @ Ayim,Rabu,7:30,8:30,PJ,4 I
+Tajuddin Bin Asim @ Ayim,Rabu,8:30,9:30,PJ,5 K
+Tajuddin Bin Asim @ Ayim,Rabu,9:30,10:20,PJ,6 I
+Tajuddin Bin Asim @ Ayim,Rabu,11:20,11:50,PK,4 I
+Tajuddin Bin Asim @ Ayim,Khamis,7:30,8:30,PJ,4 I
+Tajuddin Bin Asim @ Ayim,Khamis,8:30,9:30,PJ,6 K
+Tajuddin Bin Asim @ Ayim,Khamis,9:30,10:20,PJ,4 K
+Tajuddin Bin Asim @ Ayim,Jumaat,7:30,8:30,PJ,5 K
+Tajuddin Bin Asim @ Ayim,Jumaat,8:30,9:30,PJ,6 I
+Tajuddin Bin Asim @ Ayim,Jumaat,9:30,10:20,PJ,5 I
+Mohd Hafiz Batu Bara Bin Manshuruddin,Isnin,8:30,9:30,PAI/PM,6 I
+Mohd Hafiz Batu Bara Bin Manshuruddin,Isnin,10:50,11:50,PAI/PM,6 K
+Mohd Hafiz Batu Bara Bin Manshuruddin,Selasa,7:30,8:30,TASMIK,5 K
+Mohd Hafiz Batu Bara Bin Manshuruddin,Selasa,8:30,9:30,PAI/PM,5 K
+Mohd Hafiz Batu Bara Bin Manshuruddin,Selasa,9:50,10:20,TASMIK,2 K
+Mohd Hafiz Batu Bara Bin Manshuruddin,Selasa,11:20,11:50,PAI/PM,5 I
+Mohd Hafiz Batu Bara Bin Manshuruddin,Rabu,7:30,8:30,TASMIK,6 I
+Mohd Hafiz Batu Bara Bin Manshuruddin,Rabu,8:00,8:30,PAI/PM,5 I
+Mohd Hafiz Batu Bara Bin Manshuruddin,Rabu,9:50,10:20,PAI/PM,6 I
+Mohd Hafiz Batu Bara Bin Manshuruddin,Rabu,11:20,11:50,PAI/PM,5 K
+Mohd Hafiz Batu Bara Bin Manshuruddin,Khamis,7:30,8:30,PAI/PM,5 I
+Mohd Hafiz Batu Bara Bin Manshuruddin,Khamis,8:00,8:30,TASMIK,5 I
+Mohd Hafiz Batu Bara Bin Manshuruddin,Khamis,9:00,9:30,PAI/PM,6 K
+Mohd Hafiz Batu Bara Bin Manshuruddin,Khamis,10:50,11:50,PAI/PM,5 K
+Mohd Hafiz Batu Bara Bin Manshuruddin,Jumaat,7:30,8:30,TASMIK,6 K
+Mohd Hafiz Batu Bara Bin Manshuruddin,Jumaat,8:30,9:30,PAI/PM,5 K
+Mohd Hafiz Batu Bara Bin Manshuruddin,Jumaat,10:20,10:50,PAI/PM,5 I
+Witron Sarun,Isnin,7:30,8:30,SNS,2 I
+Witron Sarun,Isnin,8:30,9:30,RBT,6 K
+Witron Sarun,Isnin,9:50,10:20,SNS,1 K
+Witron Sarun,Selasa,8:00,8:30,SNS,1 K
+Witron Sarun,Selasa,11:20,11:50,SNS,3 K
+Witron Sarun,Rabu,7:30,8:30,SNS,2 I
+Witron Sarun,Rabu,8:30,9:30,SNS,2 K
+Witron Sarun,Rabu,9:50,10:20,SNS,3 K
+Witron Sarun,Rabu,11:20,11:50,SNS,1 I
+Witron Sarun,Khamis,8:30,9:30,SNS,3 I
+Witron Sarun,Khamis,9:50,10:20,SNS,2 K
+Witron Sarun,Khamis,11:20,11:50,SNS,1 I
+Witron Sarun,Jumaat,9:50,10:20,SNS,3 I
+Zainon Binti Mohd Ripin,Isnin,8:30,9:30,PSV,3 K
+Zainon Binti Mohd Ripin,Isnin,10:20,10:50,RBT,5 K
+Zainon Binti Mohd Ripin,Selasa,10:50,11:20,RBT,4 K
+Zainon Binti Mohd Ripin,Rabu,8:30,9:30,PSV,3 I
+Zainon Binti Mohd Ripin,Khamis,7:30,8:30,PJ,3 K
+Zainon Binti Mohd Ripin,Khamis,8:30,9:30,RBT,6 I
+Zainon Binti Mohd Ripin,Khamis,10:50,11:20,RBT,4 I
+Zainon Binti Mohd Ripin,Jumaat,8:30,9:30,RBT,5 I
+Zainon Binti Mohd Ripin,Jumaat,9:30,10:20,PJ,3 K
+Zuzilah Aleakhber,Isnin,8:00,8:30,PAI/PM,1 I
+Zuzilah Aleakhber,Isnin,9:50,10:20,PAI/PM,2 K
+Zuzilah Aleakhber,Isnin,11:20,11:50,TASMIK,1 K
+Zuzilah Aleakhber,Selasa,8:30,9:30,PAI/PM,1 I
+Zuzilah Aleakhber,Selasa,9:50,10:20,PAI/PM,4 K
+Zuzilah Aleakhber,Selasa,10:20,10:50,PAI/PM,1 K
+Zuzilah Aleakhber,Selasa,11:20,11:50,TASMIK,4 I
+Zuzilah Aleakhber,Rabu,7:30,8:30,PAI/PM,2 K
+Zuzilah Aleakhber,Rabu,8:30,9:30,TASMIK,1 I
+Zuzilah Aleakhber,Rabu,9:50,10:20,PAI/PM,1 K
+Zuzilah Aleakhber,Rabu,10:20,10:50,PAI/PM,1 I
+Zuzilah Aleakhber,Khamis,7:30,8:30,PAI/PM,1 I
+Zuzilah Aleakhber,Khamis,8:30,9:30,TASMIK,4 K
+Zuzilah Aleakhber,Khamis,10:20,10:50,PAI/PM,1 K
+Zuzilah Aleakhber,Khamis,11:20,11:50,PAI/PM,4 I
+Zuzilah Aleakhber,Jumaat,8:00,8:30,PAI/PM,4 I
+Zuzilah Aleakhber,Jumaat,9:50,10:20,PAI/PM,4 K
+Zuzilah Aleakhber,Jumaat,10:20,10:50,PAI/PM,1 K
+Anim Binti Hj Ag Piut,Isnin,8:00,9:00,BM,2 I
+Anim Binti Hj Ag Piut,Isnin,9:00,9:30,MZ,2 I
+Anim Binti Hj Ag Piut,Isnin,10:50,11:20,BM,3 K
+Anim Binti Hj Ag Piut,Isnin,11:20,11:50,BM,3 K
+Anim Binti Hj Ag Piut,Selasa,8:00,8:30,BM,3 K
+Anim Binti Hj Ag Piut,Selasa,10:20,10:50,BM,2 I
+Anim Binti Hj Ag Piut,Rabu,7:30,8:30,BM,3 K
+Anim Binti Hj Ag Piut,Rabu,8:30,9:30,BM,2 I
+Anim Binti Hj Ag Piut,Rabu,9:50,10:20,MZ,2 K
+Anim Binti Hj Ag Piut,Rabu,11:20,11:50,BM,2 I
+Anim Binti Hj Ag Piut,Khamis,7:30,8:30,MZ,5 K
+Anim Binti Hj Ag Piut,Khamis,8:30,9:30,BM,2 I
+Anim Binti Hj Ag Piut,Khamis,10:20,10:50,BM,3 K
+Anim Binti Hj Ag Piut,Khamis,12:20,12:50,MZ,5 I
+Anim Binti Hj Ag Piut,Jumaat,8:00,8:30,MZ,3 I
+Anim Binti Hj Ag Piut,Jumaat,8:30,9:30,BM,3 K
+Anim Binti Hj Ag Piut,Jumaat,9:50,10:20,MZ,3 K
+Anim Binti Hj Ag Piut,Jumaat,10:20,10:50,BM,2 I
+Roslinda Dewicia Yanti Mohd Taib,Isnin,8:30,9:30,BI,4 K
+Roslinda Dewicia Yanti Mohd Taib,Isnin,10:50,11:50,BI,4 I
+Roslinda Dewicia Yanti Mohd Taib,Selasa,7:30,8:30,PJ,2 K
+Roslinda Dewicia Yanti Mohd Taib,Selasa,8:00,8:30,BI,2 K
+Roslinda Dewicia Yanti Mohd Taib,Selasa,8:30,9:30,BI,4 K
+Roslinda Dewicia Yanti Mohd Taib,Selasa,10:50,11:20,BI,4 I
+Roslinda Dewicia Yanti Mohd Taib,Selasa,11:20,11:50,BI,2 K
+Roslinda Dewicia Yanti Mohd Taib,Rabu,7:30,8:30,BI,4 K
+Roslinda Dewicia Yanti Mohd Taib,Rabu,8:30,9:30,BI,4 I
+Roslinda Dewicia Yanti Mohd Taib,Rabu,10:20,10:50,BI,2 K
+Roslinda Dewicia Yanti Mohd Taib,Khamis,7:30,8:30,BI,2 K
+Roslinda Dewicia Yanti Mohd Taib,Khamis,8:30,9:30,BI,4 I
+Roslinda Dewicia Yanti Mohd Taib,Khamis,9:50,10:20,BI,4 I
+Roslinda Dewicia Yanti Mohd Taib,Khamis,11:50,12:20,BI,4 K
+Roslinda Dewicia Yanti Mohd Taib,Jumaat,8:00,8:30,PJ,2 K
+Roslinda Dewicia Yanti Mohd Taib,Jumaat,8:30,9:30,BI,2 K
+Roslinda Dewicia Yanti Mohd Taib,Jumaat,10:20,10:50,BI,4 K`;
+
+// SENARAI GURU (TANPA AFFENDI)
+const masterTeachers = ["TAJUDDIN BIN ASIM @ AYIM","ZAINON BINTI MOHD RIPIN","ANIM BINTI HJ AG PIUT","ROSLINDA DEWICIA YANTI MOHD TAIB","NADIRAH @ IRAHYANTI JASING SIMBARA","ZUZILAH ALEAKHBER","ROZILAILY BINTI NORDIN","HARYATI BINTI MATYAMAN","JAINAP BINTI HJ INGKAR","PACIK BIN SARAH","MOHD IKHWAN BIN ABDUL TALIB","ROSLIZAH BINTI HJ SUHAILIN","SARITA BINTI A GOLBEN","LORETTA MICHAEL KUBOT","LAJABIT BINTI SALAG","WITRON SARUN","NURJULIANA ABDULLAH SANI","JUSTINA BINTI MOHAMAD","RAHNAWATI AG TANGAH","MOHD HASIRUL AQWAN BIN AHMAD","DK NORLIHA BINTI AK MENGKU","AMRAN BIN A MORKEE","ROHANA BINTI TARIP","MOHD HAFIZ BATU BARA BIN MANSHURUDDIN","MUHAMMAD MUIZZ BIN ADANAN","SITI AMIZAH BINTI MOHAMMAD"];
+
+const masterReasons = ["CUTI REHAT","CUTI REHAT KHAS","CUTI SAKIT","CUTI ANAK SAKIT","CUTI UMRAH","CUTI HAJI","CUTI TANPA REKOD","MESYUARAT","TAKLIMAT","KURSUS","SEMINAR","BENGKEL","GURU PENGIRING PERTANDINGAN","PEGAWAI SUKAN","PETUGAS RASMI","INOVASI","PENCERAMAH"];
+
+let db = [];
+let absentList = [];
+
+function init() {
+    const lines = rawCSV.split('\n');
+    for(let i=1; i<lines.length; i++) {
+        const c = lines[i].split(',');
+        if(c.length >= 6) {
+            db.push({
+                guru: c[0].trim().toUpperCase(),
+                hari: c[1].trim(),
+                mula: c[2].trim(),
+                tamat: c[3].trim(),
+                subjek: c[4].trim(),
+                kelas: c[5].trim()
+            });
+        }
+    }
+
+    const gSelect = document.getElementById('absentTeacherSelect');
+    masterTeachers.sort().forEach(t => gSelect.add(new Option(t, t)));
+
+    const rSelect = document.getElementById('reasonSelect');
+    masterReasons.forEach(r => rSelect.add(new Option(r, r)));
+}
+
+function updateDay() {
+    const val = document.getElementById('dateInput').value;
+    if(!val) return;
+    const d = new Date(val);
+    const names = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'];
+    document.getElementById('dayDisplay').value = names[d.getDay()];
+    generateRelief();
+}
+
+function addAbsentTeacher() {
+    const name = document.getElementById('absentTeacherSelect').value;
+    const reason = document.getElementById('reasonSelect').value;
+    if(absentList.some(x => x.name === name)) return;
+    absentList.push({name, reason});
+    renderAbsentTable();
+    generateRelief();
+}
+
+function renderAbsentTable() {
+    const tbody = document.querySelector('#absentTable tbody');
+    tbody.innerHTML = '';
+    absentList.forEach((g, idx) => {
+        tbody.innerHTML += `<tr>
+            <td>${g.name}</td>
+            <td>${g.reason}</td>
+            <td><span class="remove-btn" onclick="removeAbsent(${idx})">Hapus</span></td>
+        </tr>`;
+    });
+}
+
+function removeAbsent(idx) {
+    absentList.splice(idx, 1);
+    renderAbsentTable();
+    generateRelief();
+}
+
+function timeToMins(t) {
+    if(!t) return 0;
+    const [h, m] = t.split(':').map(Number);
+    return h * 60 + m;
+}
+
+function minsToTime(m) {
+    const h = Math.floor(m / 60);
+    const mm = m % 60;
+    return `${h}:${mm.toString().padStart(2,'0')}`;
+}
+
+function generateRelief() {
+    const hari = document.getElementById('dayDisplay').value;
+    if(!hari || absentList.length === 0) {
+        document.getElementById('reliefContainer').style.display = 'none';
+        return;
+    }
+
+    document.getElementById('reliefContainer').style.display = 'block';
+    const body = document.getElementById('reliefBody');
+    body.innerHTML = '';
+
+    const currentAbsents = absentList.map(a => a.name);
+
+    absentList.forEach(absent => {
+        const slots = db.filter(j => j.guru === absent.name && j.hari === hari);
+        
+        slots.forEach(slot => {
+            const start = timeToMins(slot.mula);
+            const end = timeToMins(slot.tamat);
+            
+            for(let m = start; m < end; m += 30) {
+                const s_start = m;
+                const s_end = m + 30;
+                const timeLabel = `${minsToTime(s_start)} - ${minsToTime(s_end)}`;
+                const candidates = findSubstitutes(hari, s_start, s_end, currentAbsents);
+                
+                let selectHtml = `<select class="relief-sel" style="width:100%">`;
+                if(candidates.length === 0) {
+                    selectHtml += `<option>TIADA GURU FREE</option>`;
+                } else {
+                    candidates.forEach(c => {
+                        selectHtml += `<option value="${c.nama}">${c.nama} (${c.load} Waktu)</option>`;
+                    });
+                }
+                selectHtml += `</select>`;
+
+                body.innerHTML += `<tr>
+                    <td>${timeLabel}</td>
+                    <td>${slot.kelas} / ${slot.subjek}</td>
+                    <td>${slot.guru}</td>
+                    <td>${selectHtml}</td>
+                </tr>`;
+            }
+        });
+    });
+}
+
+function findSubstitutes(hari, start, end, currentAbsents) {
+    let candidates = [];
+    masterTeachers.forEach(tName => {
+        if(currentAbsents.includes(tName)) return;
+        const teacherSchedule = db.filter(j => j.guru === tName && j.hari === hari);
+        let loadCount = 0;
+        teacherSchedule.forEach(s => {
+            loadCount += (timeToMins(s.tamat) - timeToMins(s.mula)) / 30;
+        });
+        if(loadCount >= 7) return;
+        let isOccupied = false;
+        teacherSchedule.forEach(s => {
+            const sMula = timeToMins(s.mula);
+            const sTamat = timeToMins(s.tamat);
+            if(!(end <= sMula || start >= sTamat)) isOccupied = true;
+        });
+        if(!isOccupied) candidates.push({nama: tName, load: loadCount});
+    });
+    candidates.sort((a, b) => a.load - b.load);
+    return candidates;
+}
+
+async function generatePDF() {
+    try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const dateInput = document.getElementById('dateInput').value;
+        const dayName = document.getElementById('dayDisplay').value;
+
+        if(!dateInput) { alert("Sila pilih tarikh!"); return; }
+
+        const d = new Date(dateInput);
+        const months = ["Januari", "Februari", "Mac", "April", "Mei", "Jun", "Julai", "Ogos", "September", "Oktober", "November", "Disember"];
+        const formattedDate = `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+
+        // Tajuk Utama
+        doc.setFontSize(18);
+        doc.setFont("helvetica", "bold");
+        doc.text("Senarai Nama Guru Ganti", 105, 20, { align: "center" });
+        
+        // Tarikh & Hari
+        doc.setFontSize(12);
+        doc.setFont("helvetica", "normal");
+        doc.text(`${formattedDate} (${dayName})`, 105, 28, { align: "center" });
+
+        const rows = [];
+        document.querySelectorAll('#reliefBody tr').forEach(tr => {
+            const tds = tr.querySelectorAll('td');
+            const substitute = tr.querySelector('select').value;
+            rows.push([tds[0].innerText, tds[1].innerText, tds[2].innerText, substitute]);
+        });
+
+        doc.autoTable({
+            startY: 40,
+            head: [['Masa', 'Kelas / Subjek', 'Guru Asal', 'Guru Ganti']],
+            body: rows,
+            theme: 'grid',
+            headStyles: { fillColor: [0, 35, 102], textColor: 255 },
+            styles: { fontSize: 10, cellPadding: 4 }
+        });
+
+        // Footer / Tandatangan
+        const finalY = doc.lastAutoTable.finalY + 25;
+        doc.setFontSize(11);
+        doc.text("Disediakan Oleh ,", 20, finalY);
+        doc.text("____________________________", 20, finalY + 18);
+        doc.setFont("helvetica", "bold");
+        doc.text("(HARYATI BINTI MATYAMAN)", 20, finalY + 24);
+        doc.setFont("helvetica", "normal");
+        doc.text("PENOLONG KANAN PENTADBIRAN", 20, finalY + 30);
+
+        doc.save(`Jadual Guru Ganti ${formattedDate}.pdf`);
+
+    } catch (e) {
+        alert("Ralat menjana PDF. Sila cuba lagi.");
+    }
+}
+
+window.onload = init;
+</script>
+
+</body>
+</html>
